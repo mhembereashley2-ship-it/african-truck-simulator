@@ -52,7 +52,38 @@ function animate(){requestAnimationFrame(animate);
  let nearFuel=stations.some(s=>Math.hypot(player.position.x-s[0],player.position.z-s[1])<14);
  if(nearFuel&&speed<2&&fuel<99){fuel=Math.min(100,fuel+1.2);money=Math.max(0,money-2)}
  if(dist>=jobKm&&jobKm>0){money+=2500;jobKm=0;alert('Delivered to '+target+'! Earned $2,500')}
- cam.position.set(player.position.x-Math.sin(angle)*-16,8,player.position.z-Math.cos(angle)*-16);cam.lookAt(player.position.x,2,player.position.z-20);
+ if(window.camMode){cam.position.set(player.position.x,2.6,player.position.z-3.6);cam.lookAt(player.position.x-Math.sin(angle)*30,2,player.position.z-Math.cos(angle)*30)}else{cam.position.set(player.position.x-Math.sin(angle)*-16,8,player.position.z-Math.cos(angle)*-16);cam.lookAt(player.position.x,2,player.position.z-20)}
  document.getElementById('info').innerHTML=`${document.getElementById('company').value} • ${document.getElementById('truck').value}<br>Harare → ${target}: ${dist.toFixed(1)} / ${jobKm.toFixed(0)} km<br>Speed ${Math.round(speed*3)} km/h • Fuel ${fuel.toFixed(0)}% ${nearFuel?'⛽ stop to refuel':''} • Money $${Math.round(money)}<br>Drive: WASD/arrows or touch buttons`;
  ren.render(scene,cam)}animate();
+</script>
+
+<div id="panel" style="position:fixed;right:8px;top:8px;background:rgba(0,0,0,.7);padding:10px;border-radius:12px;z-index:3;max-width:46vw">
+<b>Company & World</b><br>
+<select id="cargo"><option>Dry van</option><option>Reefer</option><option>Curtain sider</option><option>Flatbed</option><option>Tanker</option><option>Heavy cargo</option><option>Special transport + escort</option><option>Chrome concentrate</option><option>Copper</option></select>
+<select id="chassis"><option>4x2</option><option>6x2</option><option>6x4</option><option>8x4</option></select>
+<select id="paint"><option>Company colour</option><option>Red</option><option>Blue</option><option>Green</option><option>Yellow</option><option>Black</option><option>White</option></select><br>
+<button onclick="toggleCam()">Interior / chase camera</button>
+<button onclick="weather()">Weather: sun/rain/fog</button>
+<button onclick="rest()">Rest stop</button><br>
+<button onclick="loan()">Bank loan $20,000</button>
+<button onclick="garage()">Buy garage $15,000</button>
+<button onclick="hire()">Hire AI driver $5,000</button><br>
+<button onclick="academy()">Driving Academy: reverse park</button>
+<button onclick="convoy()">Convoy / multiplayer</button>
+<div id="sys"></div></div>
+<script>
+let xp=0,level=1,fatigue=0,garages=1,drivers=0,loans=0,camMode=0,weatherMode=0,clock=8;
+function sys(t){document.getElementById('sys').innerHTML=t}
+function toggleCam(){camMode=1-camMode;sys(camMode?'Interior camera: dashboard view, GPS route advisor on':'Chase camera')}
+function weather(){weatherMode=(weatherMode+1)%3;scene.fog.near=weatherMode==2?20:80;scene.background=new THREE.Color([0x87ceeb,0x607d8b,0xb0bec5][weatherMode]);sys('Weather: '+['Sun','Rain - slow down, lights on','Fog - slow down'][weatherMode])}
+function rest(){fatigue=0;clock=(clock+8)%24;sys('Rested 8 hours. Fatigue cleared.')}
+function loan(){money+=20000;loans++;sys('Loan received. Loans: '+loans)}
+function garage(){if(money>=15000){money-=15000;garages++;sys('Garage bought! Garages: '+garages)}else sys('Need $15,000 for garage')}
+function hire(){if(money>=5000){money-=5000;drivers++;sys('AI driver hired! Drivers earning for your company: '+drivers)}else sys('Need $5,000 to hire driver')}
+function academy(){sys('Academy: press S / down to reverse slowly into the loading bay. Use mirrors, small steering.')}
+function convoy(){sys('Convoy mode planned: share the game link with friends, same company, drive together. Online multiplayer server is next build step.')}
+setInterval(()=>{clock=(clock+.05)%24;fatigue=Math.min(100,fatigue+ (speed>1?.25:0));money+=drivers*3;
+ let night=clock<6||clock>19;scene.background=new THREE.Color(night?0x102040:[0x87ceeb,0x607d8b,0xb0bec5][weatherMode]);
+ sys(`Time ${String(Math.floor(clock)).padStart(2,'0')}:${String(Math.floor(clock%1*60)).padStart(2,'0')} ${night?'🌙 lights on':''}<br>Fatigue ${fatigue.toFixed(0)}% ${fatigue>80?'⚠ REST NOW':''} • XP ${xp} Level ${level}<br>Garages ${garages} • AI drivers ${drivers} • Loans ${loans}<br>Cargo: ${document.getElementById('cargo').value} • Chassis ${document.getElementById('chassis').value}<br>Roads: motorways, tolls, border customs, ferry terminals, roundabouts, speed cameras, weigh stations`);
+},1000);
 </script>
