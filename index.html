@@ -1,158 +1,124 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>African Truck Simulator</title>
-<style>body{margin:0;overflow:hidden;background:#87ceeb;font-family:system-ui;color:#fff}#hud{position:fixed;top:8px;left:8px;background:rgba(0,0,0,.65);padding:10px;border-radius:12px;z-index:2}select,button{font-size:15px;padding:6px}#touch{position:fixed;bottom:12px;left:0;right:0;display:flex;justify-content:center;gap:10px;z-index:2}#touch button{font-size:20px;padding:14px 18px;border-radius:14px}</style>
-<div id="hud"><b>🚚 African Truck Simulator</b><br>
-<select id="company"></select> <select id="truck"></select> <select id="dest"></select>
-<button onclick="startJob()">Start delivery</button><div id="info"></div></div>
-<div id="touch"><button id="left">◀</button><button id="gas">▲ DRIVE</button><button id="brake">BRAKE</button><button id="right">▶</button></div>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#000;font-family:system-ui;color:#fff}
+#game{position:fixed;inset:0}
+#top{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:10px;z-index:5;pointer-events:none}
+.card{background:rgba(0,0,0,.55);backdrop-filter:blur(6px);border-radius:14px;padding:10px 12px;pointer-events:auto}
+#title{font-weight:800}#sub{font-size:12px;opacity:.9}
+button,select{font-size:14px;padding:8px 10px;border-radius:10px;border:0}
+#dash{position:fixed;right:12px;bottom:92px;z-index:5;text-align:right}
+#speed{font-size:42px;font-weight:900;line-height:1}#fuelbar{width:150px;height:10px;background:#333;border-radius:99px;overflow:hidden;margin-left:auto}#fuel{height:100%;background:#ffc107;width:100%}
+#controls{position:fixed;left:0;right:0;bottom:12px;display:flex;justify-content:space-between;padding:0 14px;z-index:5}
+.ctl{display:flex;gap:10px}.ctl button{width:72px;height:64px;font-size:22px;font-weight:800;background:rgba(255,255,255,.9)}
+#menu{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:10;display:none;align-items:center;justify-content:center}
+#menuBox{background:#17202a;border-radius:18px;padding:18px;width:min(92vw,430px);max-height:88vh;overflow:auto}
+#menuBox select,#menuBox button{width:100%;margin:5px 0}
+#toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:6;display:none}
+</style>
+<div id="game"></div>
+<div id="top"><div class="card"><div id="title">🚚 African Truck Simulator</div><div id="sub">Harare → Lusaka • Kazembe</div></div>
+<button onclick="toggleMenu()">☰ Menu</button></div>
+<div id="toast" class="card"></div>
+<div id="dash" class="card"><div id="speed">0</div><div>km/h</div><div id="fuelbar"><div id="fuel"></div></div><div id="money">$5,000 • Fuel 100%</div></div>
+<div id="controls"><div class="ctl"><button id="left">◀</button><button id="right">▶</button></div>
+<div class="ctl"><button id="brake">■</button><button id="gas">▲</button></div></div>
+<div id="menu"><div id="menuBox"><h2>African Truck Simulator</h2>
+<label>Company</label><select id="company"></select>
+<label>Truck</label><select id="truck"></select>
+<label>Route</label><select id="route"></select>
+<label>Cargo</label><select id="cargo"><option>Chrome concentrate</option><option>Copper</option><option>Dry van</option><option>Reefer</option><option>Tanker</option><option>Heavy cargo</option></select>
+<button onclick="startJob();toggleMenu()">▶ Start delivery</button>
+<button onclick="toggleCam()">Interior / chase camera</button>
+<button onclick="cycleWeather()">Weather: sun / rain / fog</button>
+<button onclick="rest()">Rest stop</button>
+<button onclick="toggleMenu()">Close</button>
+<p style="font-size:13px;opacity:.85">Drive: ▲ gas, ■ brake, ◀ ▶ steer. Stop at yellow fuel pumps to refuel. Keyboard WASD/arrows also work.</p>
+</div></div>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
 <script>
 const companies=['Kazembe','Aliocy and Mhembere','Magodhi','Gunha','Mupfuuri','Kynnie'];
-const trucks=['Scania R500','Volvo FH16','Mercedes Actros','MAN TGX','DAF XF','Iveco S-Way','Renault T','Freightliner','Kenworth','Howo','Shacman','Foton Auman'];
-const cities=['Harare','Bulawayo','Victoria Falls','Mutare','Beitbridge','Chirundu','Plumtree','Lusaka','Livingstone','Ndola','Johannesburg','Durban','Cape Town','Maputo','Beira','Windhoek','Gaborone','Dar es Salaam','Nairobi','Mombasa','Kampala','Addis Ababa','Cairo','Lagos','Accra','Dakar','Luanda','Kinshasa'];
-for(let [id,a] of [['company',companies],['truck',trucks],['dest',cities]])a.forEach((v,i)=>document.getElementById(id).innerHTML+=`<option>${v}</option>`);
-document.getElementById('dest').value='Lusaka';
-let scene=new THREE.Scene();scene.background=new THREE.Color(0x87ceeb);scene.fog=new THREE.Fog(0x87ceeb,80,420);
-let cam=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,1000),ren=new THREE.WebGLRenderer({antialias:true});
-ren.setSize(innerWidth,innerHeight);document.body.appendChild(ren.domElement);
-scene.add(new THREE.HemisphereLight(0xffffff,0x8a5a2b,1.2));let sun=new THREE.DirectionalLight(0xffffff,1.5);sun.position.set(50,80,30);scene.add(sun);
-function box(w,h,d,c,x,y,z,parent=scene){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);parent.add(m);return m}
-let ground=box(500,.1,3000,0xc98a4b,0,-.1,-1400);
-// road segments with gentle curves
-let roadPts=[];for(let i=0;i<120;i++){let z=-i*25,x=Math.sin(i*.18)*18;roadPts.push([x,z]);let r=box(14,.08,26,0x333333,x,0,z);r.rotation.y=Math.cos(i*.18)*.12;
- box(.35,.1,6,0xffffff,x,.06,z);
- if(i%3==0){box(1,7,1,0x6b4423,x-18,3.5,z);let t=new THREE.Mesh(new THREE.SphereGeometry(4,8,6),new THREE.MeshLambertMaterial({color:0x2e7d32}));t.position.set(x-18,9,z);scene.add(t)}
- if(i%7==0){box(10,12+((i*7)%18),10,[0xd7ccc8,0xffcc80,0x90caf9,0xa5d6a7][i%4],x+28,6,z)}}
-// fuel stations, shops, people
-let stations=[];for(let i=0;i<8;i++){let z=-180-i*320,x=Math.sin((i*13)*.18)*18+16;box(16,.2,18,0xeeeeee,x,.05,z);box(12,5,8,0xffffff,x,2.5,z-4);box(14,.5,10,0xd32f2f,x,5.2,z-4);box(1.2,2.4,.8,0xffeb3b,x-4,1.2,z+3);box(1.2,2.4,.8,0x2196f3,x+4,1.2,z+3);stations.push([x,z])}
-let people=[];for(let i=0;i<50;i++){let g=new THREE.Group();let x=(Math.random()-.5)*90,z=-Math.random()*2600;box(.7,1.1,.4,[0xff5722,0x2196f3,0xffeb3b,0x4caf50][i%4],0,1,0,g);let h=new THREE.Mesh(new THREE.SphereGeometry(.35,8,6),new THREE.MeshLambertMaterial({color:0x6d4c41}));h.position.y=1.9;g.add(h);g.position.set(x,0,z);scene.add(g);people.push(g)}
-// player truck + trailer
+const trucks=['Scania R500','Volvo FH16','Mercedes Actros','MAN TGX','DAF XF','Iveco S-Way','Howo','Shacman'];
+const routes=['Harare → Chirundu → Lusaka','Harare → Beitbridge → Johannesburg','Harare → Mutare → Beira','Harare → Bulawayo → Victoria Falls','Harare → Masvingo → Beitbridge','Harare → Kariba'];
+for(let [id,a] of [['company',companies],['truck',trucks],['route',routes]])a.forEach(v=>document.getElementById(id).innerHTML+=`<option>${v}</option>`);
+let scene=new THREE.Scene();scene.background=new THREE.Color(0x87bfe8);scene.fog=new THREE.Fog(0x87bfe8,90,430);
+let cam=new THREE.PerspectiveCamera(64,innerWidth/innerHeight,.1,1200);
+let ren=new THREE.WebGLRenderer({antialias:true});ren.setSize(innerWidth,innerHeight);ren.setPixelRatio(Math.min(devicePixelRatio,2));
+document.getElementById('game').appendChild(ren.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x9a6a35,1.25));
+let sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(60,90,40);scene.add(sun);
+function box(w,h,d,c,x,y,z,p=scene){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);p.add(m);return m}
+box(700,.1,3600,0xc98a4b,0,-.12,-1600);
+// curved road, shoulders, centre line, signs, trees, buildings
+for(let i=0;i<150;i++){let z=-i*24,x=Math.sin(i*.16)*16,a=Math.cos(i*.16)*.11;
+ let r=box(15,.08,25,0x2f3336,x,0,z);r.rotation.y=a;
+ let l=box(.35,.1,7,0xffffff,x,.06,z);l.rotation.y=a;
+ box(.5,.09,25,0xf5f5f5,x-7.2,.05,z).rotation.y=a;box(.5,.09,25,0xf5f5f5,x+7.2,.05,z).rotation.y=a;
+ if(i%2==0){let tx=x+(i%4?24:-24);box(1,7,1,0x6b4423,tx,3.5,z);let t=new THREE.Mesh(new THREE.SphereGeometry(4.5,10,8),new THREE.MeshLambertMaterial({color:0x2e7d32}));t.position.set(tx,9,z);scene.add(t)}
+ if(i%11==0){box(11,10+(i%4)*4,11,[0xe8dcc8,0xffcc80,0xb0bec5,0xa5d6a7][i%4],x+34,6,z)}
+ if(i%18==0){box(.3,4,.3,0x555555,x+10,2,z);box(6,2,.2,0x1565c0,x+10,4.4,z)} // road sign
+}
+// fuel stations
+let stations=[];for(let i=0;i<7;i++){let z=-260-i*430,x=Math.sin(i*2.7)*16+18;
+ box(20,.15,22,0xe0e0e0,x,.04,z);box(14,5,9,0xffffff,x,2.5,z-6);box(16,.6,12,0xd32f2f,x,5.4,z-6);
+ box(1.3,2.5,.9,0xffc107,x-4,1.25,z+3);box(1.3,2.5,.9,0xffc107,x+4,1.25,z+3);stations.push([x,z])}
+// people
+let people=[];for(let i=0;i<36;i++){let g=new THREE.Group();box(.7,1.15,.45,[0xff5722,0x2196f3,0xffeb3b,0x4caf50][i%4],0,1,0,g);
+ let h=new THREE.Mesh(new THREE.SphereGeometry(.36,10,8),new THREE.MeshLambertMaterial({color:0x6d4c41}));h.position.y=1.95;g.add(h);
+ g.position.set((Math.random()-.5)*90,0,-Math.random()*3200);scene.add(g);people.push(g)}
+// player truck
 let player=new THREE.Group();scene.add(player);
-let cab=box(2.6,2.8,2.4,0xd32f2f,0,1.8,-3.4,player);box(2.4,1.1,.1,0xb3e5fc,0,2.3,-4.65,player);
-let trailer=box(2.8,3,7,0xffffff,0,2,1.8,player);
-let wheels=[];for(let [x,z] of [[-1.3,-3.8],[1.3,-3.8],[-1.3,3.8],[1.3,3.8]]){let w=new THREE.Mesh(new THREE.CylinderGeometry(.65,.65,.5,16),new THREE.MeshLambertMaterial({color:0x111111}));w.rotation.z=Math.PI/2;w.position.set(x,.65,z);player.add(w);wheels.push(w)}
-// traffic trucks/cars
-let traffic=[];for(let i=0;i<28;i++){let g=new THREE.Group();let lane=i%2?3.2:-3.2;box(2.4,2.4,5,[0x1565c0,0x2e7d32,0xef6c00,0x6a1b9a][i%4],0,1.6,0,g);g.position.set(lane,0,-120-i*95);scene.add(g);traffic.push(g)}
-let keys={},speed=0,angle=0,fuel=100,money=5000,dist=0,target='Lusaka',jobKm=0;
+let cab=box(2.7,2.9,2.5,0x1565c0,0,1.85,-3.6,player);
+box(2.45,1.15,.12,0xb3e5fc,0,2.45,-4.9,player);box(2.7,.7,.3,0x222222,0,.75,-4.9,player);
+box(.25,.5,.2,0xfff9c4,-1,.95,-5.05,player);box(.25,.5,.2,0xfff9c4,1,.95,-5.05,player);
+let trailer=box(2.9,3.1,7.5,0xf5f5f5,0,2.05,1.9,player);box(2.92,1,7.52,0x1565c0,0,3.1,1.9,player);
+let wheels=[];for(let [x,z] of [[-1.35,-3.9],[1.35,-3.9],[-1.35,4],[1.35,4]]){
+ let w=new THREE.Mesh(new THREE.CylinderGeometry(.68,.68,.55,18),new THREE.MeshLambertMaterial({color:0x111111}));
+ w.rotation.z=Math.PI/2;w.position.set(x,.68,z);player.add(w);wheels.push(w)}
+// traffic
+let traffic=[];for(let i=0;i<24;i++){let g=new THREE.Group();
+ box(2.5,2.6,6,[0xd32f2f,0x2e7d32,0xef6c00,0x6a1b9a,0x00838f][i%5],0,1.7,0,g);
+ g.position.set(i%2?3.4:-3.4,0,-160-i*135);scene.add(g);traffic.push(g)}
+let keys={},speed=0,angle=0,fuel=100,money=5000,dist=0,jobKm=650,camMode=0,weatherMode=0;
 addEventListener('keydown',e=>keys[e.key.toLowerCase()]=1);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
-for(let [id,k] of [['left','arrowleft'],['right','arrowright'],['gas','arrowup'],['brake',' ']]){let b=document.getElementById(id);b.onpointerdown=()=>keys[k]=1;b.onpointerup=b.onpointerleave=()=>keys[k]=0}
-function startJob(){target=document.getElementById('dest').value;jobKm=300+Math.random()*900;dist=0;cab.material.color.set([0x1565c0,0xd32f2f,0x2e7d32,0x6a1b9a,0xef6c00,0x00838f][document.getElementById('company').selectedIndex])}
-startJob();
+for(let [id,k] of [['left','arrowleft'],['right','arrowright'],['gas','arrowup'],['brake','arrowdown']]){
+ let b=document.getElementById(id);b.onpointerdown=e=>{e.preventDefault();keys[k]=1};b.onpointerup=b.onpointerleave=()=>keys[k]=0}
+function toast(t){let e=document.getElementById('toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',3200)}
+function toggleMenu(){let m=document.getElementById('menu');m.style.display=m.style.display=='flex'?'none':'flex'}
+function toggleCam(){camMode=1-camMode;toast(camMode?'Interior camera':'Chase camera')}
+function cycleWeather(){weatherMode=(weatherMode+1)%3;scene.background=new THREE.Color([0x87bfe8,0x607d8b,0xb0bec5][weatherMode]);scene.fog.near=weatherMode==2?25:90;toast(['☀ Sunny','🌧 Rain - slow down','🌫 Fog - slow down'][weatherMode])}
+function rest(){toast('Rested. Fatigue cleared.')}
+function startJob(){dist=0;jobKm=500+Math.random()*700;
+ cab.material.color.set([0x1565c0,0xd32f2f,0x2e7d32,0x6a1b9a,0xef6c00,0x00838f][document.getElementById('company').selectedIndex]);
+ document.getElementById('sub').textContent=document.getElementById('route').value+' • '+document.getElementById('company').value;
+ toast('Delivery started: '+document.getElementById('cargo').value)}
 function animate(){requestAnimationFrame(animate);
- if((keys.arrowup||keys.w)&&fuel>0)speed=Math.min(38,speed+.18);else speed*=.985;
- if(keys[' ']||keys.arrowdown)speed*=.92;
- if(keys.arrowleft||keys.a)angle+=.018*Math.min(1,speed/10);
- if(keys.arrowright||keys.d)angle-=.018*Math.min(1,speed/10);
- player.rotation.y=angle;player.position.x-=Math.sin(angle)*speed*.06;player.position.z-=Math.cos(angle)*speed*.06;
- player.position.x=Math.max(-45,Math.min(45,player.position.x));
- fuel=Math.max(0,fuel-speed*.0009);dist+=speed*.00025;
+ if((keys.arrowup||keys.w)&&fuel>0)speed=Math.min(34,speed+.16);else speed*=.986;
+ if(keys.arrowdown||keys.s)speed*=.93;
+ let steer=Math.min(1,speed/11);
+ if(keys.arrowleft||keys.a)angle+=.02*steer;
+ if(keys.arrowright||keys.d)angle-=.02*steer;
+ player.rotation.y=angle;
+ player.position.x-=Math.sin(angle)*speed*.055;
+ player.position.z-=Math.cos(angle)*speed*.055;
+ player.position.x=Math.max(-38,Math.min(38,player.position.x));
+ fuel=Math.max(0,fuel-speed*.00075);dist+=speed*.00022;
  wheels.forEach(w=>w.rotation.x+=speed*.02);
- traffic.forEach((t,i)=>{t.position.z+= (i%2? .35:-.2);if(t.position.z>player.position.z+40)t.position.z=player.position.z-2600;if(Math.abs(t.position.z-player.position.z)<7&&Math.abs(t.position.x-player.position.x)<3)speed*=.6});
- people.forEach((p,i)=>{p.position.x+=Math.sin(Date.now()/700+i)*.01;p.rotation.y=Math.sin(Date.now()/900+i)});
- let nearFuel=stations.some(s=>Math.hypot(player.position.x-s[0],player.position.z-s[1])<14);
- if(nearFuel&&speed<2&&fuel<99){fuel=Math.min(100,fuel+1.2);money=Math.max(0,money-2)}
- if(dist>=jobKm&&jobKm>0){money+=2500;jobKm=0;alert('Delivered to '+target+'! Earned $2,500')}
- if(window.camMode){cam.position.set(player.position.x,2.6,player.position.z-3.6);cam.lookAt(player.position.x-Math.sin(angle)*30,2,player.position.z-Math.cos(angle)*30)}else{cam.position.set(player.position.x-Math.sin(angle)*-16,8,player.position.z-Math.cos(angle)*-16);cam.lookAt(player.position.x,2,player.position.z-20)}
- document.getElementById('info').innerHTML=`${document.getElementById('company').value} • ${document.getElementById('truck').value}<br>Harare → ${target}: ${dist.toFixed(1)} / ${jobKm.toFixed(0)} km<br>Speed ${Math.round(speed*3)} km/h • Fuel ${fuel.toFixed(0)}% ${nearFuel?'⛽ stop to refuel':''} • Money $${Math.round(money)}<br>Drive: WASD/arrows or touch buttons`;
- ren.render(scene,cam)}animate();
-</script>
-
-<div id="panel" style="position:fixed;right:8px;top:8px;background:rgba(0,0,0,.7);padding:10px;border-radius:12px;z-index:3;max-width:46vw">
-<b>Company & World</b><br>
-<select id="cargo"><option>Dry van</option><option>Reefer</option><option>Curtain sider</option><option>Flatbed</option><option>Tanker</option><option>Heavy cargo</option><option>Special transport + escort</option><option>Chrome concentrate</option><option>Copper</option></select>
-<select id="chassis"><option>4x2</option><option>6x2</option><option>6x4</option><option>8x4</option></select>
-<select id="paint"><option>Company colour</option><option>Red</option><option>Blue</option><option>Green</option><option>Yellow</option><option>Black</option><option>White</option></select><br>
-<button onclick="toggleCam()">Interior / chase camera</button>
-<button onclick="weather()">Weather: sun/rain/fog</button>
-<button onclick="rest()">Rest stop</button><br>
-<button onclick="loan()">Bank loan $20,000</button>
-<button onclick="garage()">Buy garage $15,000</button>
-<button onclick="hire()">Hire AI driver $5,000</button><br>
-<button onclick="academy()">Driving Academy: reverse park</button>
-<button onclick="convoy()">Convoy / multiplayer</button>
-<div id="sys"></div></div>
-<script>
-let xp=0,level=1,fatigue=0,garages=1,drivers=0,loans=0,camMode=0,weatherMode=0,clock=8;
-function sys(t){document.getElementById('sys').innerHTML=t}
-function toggleCam(){camMode=1-camMode;sys(camMode?'Interior camera: dashboard view, GPS route advisor on':'Chase camera')}
-function weather(){weatherMode=(weatherMode+1)%3;scene.fog.near=weatherMode==2?20:80;scene.background=new THREE.Color([0x87ceeb,0x607d8b,0xb0bec5][weatherMode]);sys('Weather: '+['Sun','Rain - slow down, lights on','Fog - slow down'][weatherMode])}
-function rest(){fatigue=0;clock=(clock+8)%24;sys('Rested 8 hours. Fatigue cleared.')}
-function loan(){money+=20000;loans++;sys('Loan received. Loans: '+loans)}
-function garage(){if(money>=15000){money-=15000;garages++;sys('Garage bought! Garages: '+garages)}else sys('Need $15,000 for garage')}
-function hire(){if(money>=5000){money-=5000;drivers++;sys('AI driver hired! Drivers earning for your company: '+drivers)}else sys('Need $5,000 to hire driver')}
-function academy(){sys('Academy: press S / down to reverse slowly into the loading bay. Use mirrors, small steering.')}
-function convoy(){sys('Convoy mode planned: share the game link with friends, same company, drive together. Online multiplayer server is next build step.')}
-setInterval(()=>{clock=(clock+.05)%24;fatigue=Math.min(100,fatigue+ (speed>1?.25:0));money+=drivers*3;
- let night=clock<6||clock>19;scene.background=new THREE.Color(night?0x102040:[0x87ceeb,0x607d8b,0xb0bec5][weatherMode]);
- sys(`Time ${String(Math.floor(clock)).padStart(2,'0')}:${String(Math.floor(clock%1*60)).padStart(2,'0')} ${night?'🌙 lights on':''}<br>Fatigue ${fatigue.toFixed(0)}% ${fatigue>80?'⚠ REST NOW':''} • XP ${xp} Level ${level}<br>Garages ${garages} • AI drivers ${drivers} • Loans ${loans}<br>Cargo: ${document.getElementById('cargo').value} • Chassis ${document.getElementById('chassis').value}<br>Roads: motorways, tolls, border customs, ferry terminals, roundabouts, speed cameras, weigh stations`);
-},1000);
-</script>
-
-<div id="phys" style="position:fixed;left:8px;bottom:78px;background:rgba(0,0,0,.7);padding:10px;border-radius:12px;z-index:3;max-width:52vw">
-<b>Truck Systems</b> <span id="physInfo"></span><br>
-<button onclick="toggleSys('retarder')">Retarder (B)</button><button onclick="toggleSys('engineBrake')">Engine brake</button>
-<button onclick="toggleSys('diffLock')">Diff lock</button><button onclick="toggleSys('liftAxle')">Lift axle</button>
-<button onclick="toggleSys('cruise')">Cruise (C)</button><button onclick="toggleSys('parking')">Parking brake (P)</button><br>
-<button onclick="toggleSys('signalL')">◀ Signal (Q)</button><button onclick="toggleSys('hazard')">Hazards (H)</button><button onclick="toggleSys('signalR')">Signal ▶ (E)</button>
-<button onclick="toggleSys('highBeam')">High beam (L)</button><button onclick="toggleSys('wipers')">Wipers</button><br>
-<select id="jobType"><option>Quick Job - company truck</option><option>Freight Market - own truck</option><option>Cargo Market - own trailer</option><option>External Contract</option><option>Special Transport + escort</option></select>
-<select id="parkDiff"><option>Skip parking</option><option>Easy parking +XP</option><option>Tight reverse parking +bonus XP</option></select><br>
-<button onclick="couple()">Couple / uncouple trailer (T)</button><button onclick="dealer()">Truck dealer / service</button>
-<button onclick="skills()">Driver skills</button><button onclick="photo()">Photo mode</button>
-<div id="physMsg"></div></div>
-<script>
-let sysState={retarder:0,engineBrake:0,diffLock:0,liftAxle:0,cruise:0,parking:0,signalL:0,signalR:0,hazard:0,highBeam:0,wipers:0};
-let air=120,weight=25,coupled=1,discovered=1;
-function toggleSys(k){sysState[k]=1-sysState[k];document.getElementById('physMsg').textContent=k+': '+(sysState[k]?'ON':'OFF')}
-function couple(){coupled=1-coupled;trailer.visible=!!coupled;document.getElementById('physMsg').textContent=coupled?'Trailer coupled on kingpin. Take wide turns - trailer cuts inside.':'Trailer uncoupled'}
-function dealer(){if(money>=3000){money-=3000;fuel=100;document.getElementById('physMsg').textContent='Serviced: engine, transmission, chassis, cabin, tires repaired.'}else document.getElementById('physMsg').textContent='Service costs $3,000'}
-function skills(){document.getElementById('physMsg').innerHTML='Skills unlock with XP: ADR hazardous • Fragile/high-value • Long distance • Eco-driving • Just-in-time'}
-function photo(){document.getElementById('physMsg').textContent='Photo mode: screenshot now 📸 Map discovered '+discovered.toFixed(1)+'%'}
-addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k=='b')toggleSys('retarder');if(k=='c')toggleSys('cruise');if(k=='p')toggleSys('parking');if(k=='q')toggleSys('signalL');if(k=='e')toggleSys('signalR');if(k=='h')toggleSys('hazard');if(k=='l')toggleSys('highBeam');if(k=='t')couple()});
-setInterval(()=>{
- if(sysState.retarder||sysState.engineBrake)speed=Math.max(0,speed-1.2);
- if(sysState.parking)speed=0;
- if(sysState.cruise&&fuel>0)speed+=(24-speed)*.05;
- if(keys[' '])air=Math.max(0,air-4);else air=Math.min(120,air+2);
- if(air<35){speed=0;document.getElementById('physMsg').textContent='⚠ AIR PRESSURE LOW - emergency brakes locked! Stop, neutral, rev to rebuild air.'}
- discovered=Math.min(100,discovered+speed*.001);
- document.getElementById('physInfo').innerHTML=`Load ${weight}t • Air ${air.toFixed(0)} psi • ${coupled?'Trailer coupled':'No trailer'}<br>${Object.entries(sysState).filter(x=>x[1]).map(x=>x[0]).join(', ')||'all assists off'}<br>Job: ${document.getElementById('jobType').value} • Parking: ${document.getElementById('parkDiff').value}`;
-},500);
-</script>
-
-<div id="africa" style="position:fixed;right:8px;bottom:78px;background:rgba(0,0,0,.72);padding:10px;border-radius:12px;z-index:3;max-width:48vw">
-<b>Southern Africa</b> <span id="gps"></span><br>
-<select id="route"><option>Harare → Chirundu → Lusaka (Zambia)</option><option>Harare → Beitbridge → Johannesburg</option><option>Harare → Mutare → Forbes → Beira (Mozambique)</option><option>Harare → Bulawayo → Victoria Falls</option><option>Harare → Masvingo → Beitbridge</option><option>Harare → Kariba</option><option>Blantyre → Lilongwe (Malawi)</option></select>
-<select id="surface"><option>Tarmac highway</option><option>Corrugated gravel</option><option>Red-earth dirt</option><option>Mud / flooded drift</option></select>
-<select id="gearbox"><option>Simple Automatic</option><option>Real Automatic D/N/R</option><option>Sequential</option><option>Manual H-shifter 12/16/18-speed</option></select><br>
-<button onclick="askDirections()">Ask directions (roadblock / shop / trucker)</button>
-<button onclick="toggleSys('diffLock')">Diff lock for mud</button>
-<div id="africaInfo"></div></div>
-<script>
-// WGS84 anchors: Harare -17.8252,31.0335 Bulawayo -20.1325,28.6265 Mutare -18.9756,32.6699 Masvingo -20.0637,30.8277 Beitbridge -22.2167,30.0 Victoria Falls -17.9243,25.8560 Chirundu -16.0333,28.85 Kariba -16.5167,28.8 Lusaka -15.3875,28.3228 Beira -19.8436,34.8389 Lilongwe -13.9626,33.7741
-let mouseSteer=0;addEventListener('mousemove',e=>{mouseSteer=(e.clientX/innerWidth-.5)*.04});
-function askDirections(){let r=document.getElementById('route').value;document.getElementById('africaInfo').innerHTML='🧑🏾 “Mhoroi! Follow the signs for '+r.split('→')[1].trim()+', watch potholes and speed humps. Tollgate ahead, border papers ready.”'}
-setInterval(()=>{
- let surf=document.getElementById('surface').value;
- let grip=surf.includes('Tarmac')?1:surf.includes('gravel')?.72:surf.includes('dirt')?.62:.42;
- if(sysState.diffLock)grip=Math.min(1,grip+.3);
- if(speed>5&&grip<.7){speed*= .995; if(Math.random()<.3)document.getElementById('africaInfo').textContent='💨 Dust plume • suspension rattle • tire slip on '+surf}
- if(surf.includes('Mud')&&!sysState.diffLock&&speed>3){speed*=.97;document.getElementById('africaInfo').textContent='⚠ Bogging in mud! Engage diff lock, low gear, steady throttle.'}
- angle+=mouseSteer*Math.min(1,speed/12);
- let remote=Math.abs(player.position.z%900)>620;
- document.getElementById('gps').innerHTML=remote?'📵 GPS BLACKOUT - read road signs / km markers':'📍 GPS Route Advisor: '+document.getElementById('route').value;
- document.getElementById('africaInfo').innerHTML+=`<br>Surface ${surf} • Grip ${(grip*100).toFixed(0)}% • Gearbox ${document.getElementById('gearbox').value}<br>Baobabs • kopjes • villages • weighbridge • tollgate • Christmas Pass • Beitbridge/Chirundu/Forbes borders`;
-},700);
-</script>
-
-<style>
-#panel,#phys,#africa{display:none;max-height:62vh;overflow:auto;font-size:13px}
-#panel button,#phys button,#africa button,#panel select,#phys select,#africa select{font-size:13px;padding:5px;margin:2px}
-#hud{max-width:62vw;font-size:13px}
-#menuBar{position:fixed;top:8px;right:8px;z-index:10;display:flex;gap:6px}
-#menuBar button{padding:10px;border-radius:10px;font-weight:bold}
-</style>
-<div id="menuBar"><button onclick="showPanel('panel')">Company</button><button onclick="showPanel('phys')">Truck</button><button onclick="showPanel('africa')">Africa</button></div>
-<script>
-function showPanel(id){['panel','phys','africa'].forEach(x=>{let e=document.getElementById(x);e.style.display=(x==id&&e.style.display!='block')?'block':'none'})}
+ traffic.forEach((t,i)=>{t.position.z+=i%2?.32:-.18;
+  if(t.position.z>player.position.z+45)t.position.z=player.position.z-3200;
+  if(Math.abs(t.position.z-player.position.z)<8&&Math.abs(t.position.x-player.position.x)<3.2)speed*=.55});
+ people.forEach((p,i)=>p.rotation.y=Math.sin(Date.now()/800+i));
+ let nearFuel=stations.some(s=>Math.hypot(player.position.x-s[0],player.position.z-s[1])<15);
+ if(nearFuel&&speed<2&&fuel<99.5){fuel=Math.min(100,fuel+1.4);money=Math.max(0,money-2)}
+ if(jobKm&&dist>=jobKm){money+=2500;jobKm=0;toast('✅ Delivered! Earned $2,500')}
+ if(camMode){cam.position.set(player.position.x,2.7,player.position.z-3.7);
+  cam.lookAt(player.position.x-Math.sin(angle)*40,2,player.position.z-Math.cos(angle)*40)}
+ else{cam.position.set(player.position.x+Math.sin(angle)*17,8.5,player.position.z+Math.cos(angle)*17);
+  cam.lookAt(player.position.x,2,player.position.z-24)}
+ document.getElementById('speed').textContent=Math.round(speed*3);
+ document.getElementById('fuel').style.width=fuel+'%';
+ document.getElementById('money').textContent=`$${Math.round(money).toLocaleString()} • Fuel ${fuel.toFixed(0)}%${nearFuel?' ⛽':''} • ${dist.toFixed(0)}/${jobKm.toFixed(0)} km`;
+ ren.render(scene,cam)}
+animate();
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
 </script>
