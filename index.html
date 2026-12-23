@@ -1,32 +1,58 @@
-<!doctype html><meta charset="utf-8"><title>African Truck Simulator</title>
-<style>body{margin:0;background:#140e08;color:#fff;font-family:system-ui;text-align:center}canvas{background:linear-gradient(#f7b267,#e76f51);max-width:100vw;display:block;margin:auto}select,button{font-size:16px;padding:8px}</style>
-<h2>🚚 African Truck Simulator — All Africa Roads</h2>
-<p>Choose your company and delivery city, then drive with Arrow keys / WASD. Zimbabwe cities included: Harare, Bulawayo, Victoria Falls, Mutare, Beitbridge, Chirundu, Plumtree.</p>
-<select id="company"></select> <select id="dest"></select> <button onclick="start()">Start delivery</button> <span id="hud"></span>
-<canvas id="c" width="900" height="560"></canvas>
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>African Truck Simulator</title>
+<style>body{margin:0;overflow:hidden;background:#87ceeb;font-family:system-ui;color:#fff}#hud{position:fixed;top:8px;left:8px;background:rgba(0,0,0,.65);padding:10px;border-radius:12px;z-index:2}select,button{font-size:15px;padding:6px}#touch{position:fixed;bottom:12px;left:0;right:0;display:flex;justify-content:center;gap:10px;z-index:2}#touch button{font-size:20px;padding:14px 18px;border-radius:14px}</style>
+<div id="hud"><b>🚚 African Truck Simulator</b><br>
+<select id="company"></select> <select id="truck"></select> <select id="dest"></select>
+<button onclick="startJob()">Start delivery</button><div id="info"></div></div>
+<div id="touch"><button id="left">◀</button><button id="gas">▲ DRIVE</button><button id="brake">BRAKE</button><button id="right">▶</button></div>
+<script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
 <script>
-const cities=[['Harare', 560, 390],['Bulawayo', 535, 415],['Victoria Falls', 505, 395],['Mutare', 585, 395],['Beitbridge', 555, 440],['Chirundu', 545, 365],['Plumtree', 515, 420],['Lusaka', 545, 340],['Livingstone', 510, 370],['Ndola', 550, 315],['Kitwe', 545, 305],['Windhoek', 470, 430],['Walvis Bay', 435, 425],['Gaborone', 525, 460],['Johannesburg', 540, 480],['Durban', 575, 500],['Cape Town', 465, 515],['Maputo', 590, 465],['Beira', 600, 405],['Dar es Salaam', 590, 300],['Nairobi', 595, 245],['Mombasa', 615, 260],['Kampala', 570, 225],['Kigali', 555, 240],['Addis Ababa', 625, 175],['Khartoum', 575, 110],['Cairo', 560, 45],['Tripoli', 445, 45],['Tunis', 450, 25],['Algiers', 410, 35],['Rabat', 355, 55],['Dakar', 255, 150],['Abidjan', 320, 205],['Accra', 350, 215],['Lagos', 375, 220],['Abuja', 390, 205],['Kinshasa', 460, 270],['Luanda', 445, 330],['Lubumbashi', 515, 325],['Antananarivo', 650, 430 ]];const roads=[[0, 1],[0, 3],[0, 4],[0, 5],[1, 2],[1, 6],[1, 4],[5, 7],[2, 8],[8, 7],[7, 9],[9, 10],[7, 36],[36, 2],[36, 29],[2, 11],[11, 12],[11, 13],[6, 13],[13, 14],[4, 14],[14, 15],[14, 16],[0, 18],[18, 17],[3, 18],[17, 14],[18, 19],[19, 20],[20, 21],[20, 22],[22, 23],[20, 24],[24, 25],[25, 26],[26, 27],[27, 28],[28, 29],[29, 30],[30, 31],[31, 32],[32, 33],[33, 34],[34, 35],[35, 36],[35, 29],[29, 37],[37, 17]];
-const companies=[['Kazembe','#1565c0'],['Aliocy and Mhembere','#d32f2f'],['Magodhi','#2e7d32'],['Gunha','#6a1b9a'],['Mupfuuri','#ef6c00'],['Kynnie','#00838f']];
-const csel=document.getElementById('company');companies.forEach((c,i)=>csel.innerHTML+=`<option value="${i}">${c[0]}</option>`);
-const sel=document.getElementById('dest');cities.forEach((c,i)=>sel.innerHTML+=`<option value="${i}">${c[0]}</option>`);sel.value=7;
-let truck={x:560,y:390,a:-1.57,s:0},keys={},money=0,target=cities[7];
-function start(){target=cities[+sel.value];document.getElementById('hud').textContent=' Deliver to '+target[0]}
+const companies=['Kazembe','Aliocy and Mhembere','Magodhi','Gunha','Mupfuuri','Kynnie'];
+const trucks=['Scania R500','Volvo FH16','Mercedes Actros','MAN TGX','DAF XF','Iveco S-Way','Renault T','Freightliner','Kenworth','Howo','Shacman','Foton Auman'];
+const cities=['Harare','Bulawayo','Victoria Falls','Mutare','Beitbridge','Chirundu','Plumtree','Lusaka','Livingstone','Ndola','Johannesburg','Durban','Cape Town','Maputo','Beira','Windhoek','Gaborone','Dar es Salaam','Nairobi','Mombasa','Kampala','Addis Ababa','Cairo','Lagos','Accra','Dakar','Luanda','Kinshasa'];
+for(let [id,a] of [['company',companies],['truck',trucks],['dest',cities]])a.forEach((v,i)=>document.getElementById(id).innerHTML+=`<option>${v}</option>`);
+document.getElementById('dest').value='Lusaka';
+let scene=new THREE.Scene();scene.background=new THREE.Color(0x87ceeb);scene.fog=new THREE.Fog(0x87ceeb,80,420);
+let cam=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,1000),ren=new THREE.WebGLRenderer({antialias:true});
+ren.setSize(innerWidth,innerHeight);document.body.appendChild(ren.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a5a2b,1.2));let sun=new THREE.DirectionalLight(0xffffff,1.5);sun.position.set(50,80,30);scene.add(sun);
+function box(w,h,d,c,x,y,z,parent=scene){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);parent.add(m);return m}
+let ground=box(500,.1,3000,0xc98a4b,0,-.1,-1400);
+// road segments with gentle curves
+let roadPts=[];for(let i=0;i<120;i++){let z=-i*25,x=Math.sin(i*.18)*18;roadPts.push([x,z]);let r=box(14,.08,26,0x333333,x,0,z);r.rotation.y=Math.cos(i*.18)*.12;
+ box(.35,.1,6,0xffffff,x,.06,z);
+ if(i%3==0){box(1,7,1,0x6b4423,x-18,3.5,z);let t=new THREE.Mesh(new THREE.SphereGeometry(4,8,6),new THREE.MeshLambertMaterial({color:0x2e7d32}));t.position.set(x-18,9,z);scene.add(t)}
+ if(i%7==0){box(10,12+((i*7)%18),10,[0xd7ccc8,0xffcc80,0x90caf9,0xa5d6a7][i%4],x+28,6,z)}}
+// fuel stations, shops, people
+let stations=[];for(let i=0;i<8;i++){let z=-180-i*320,x=Math.sin((i*13)*.18)*18+16;box(16,.2,18,0xeeeeee,x,.05,z);box(12,5,8,0xffffff,x,2.5,z-4);box(14,.5,10,0xd32f2f,x,5.2,z-4);box(1.2,2.4,.8,0xffeb3b,x-4,1.2,z+3);box(1.2,2.4,.8,0x2196f3,x+4,1.2,z+3);stations.push([x,z])}
+let people=[];for(let i=0;i<50;i++){let g=new THREE.Group();let x=(Math.random()-.5)*90,z=-Math.random()*2600;box(.7,1.1,.4,[0xff5722,0x2196f3,0xffeb3b,0x4caf50][i%4],0,1,0,g);let h=new THREE.Mesh(new THREE.SphereGeometry(.35,8,6),new THREE.MeshLambertMaterial({color:0x6d4c41}));h.position.y=1.9;g.add(h);g.position.set(x,0,z);scene.add(g);people.push(g)}
+// player truck + trailer
+let player=new THREE.Group();scene.add(player);
+let cab=box(2.6,2.8,2.4,0xd32f2f,0,1.8,-3.4,player);box(2.4,1.1,.1,0xb3e5fc,0,2.3,-4.65,player);
+let trailer=box(2.8,3,7,0xffffff,0,2,1.8,player);
+let wheels=[];for(let [x,z] of [[-1.3,-3.8],[1.3,-3.8],[-1.3,3.8],[1.3,3.8]]){let w=new THREE.Mesh(new THREE.CylinderGeometry(.65,.65,.5,16),new THREE.MeshLambertMaterial({color:0x111111}));w.rotation.z=Math.PI/2;w.position.set(x,.65,z);player.add(w);wheels.push(w)}
+// traffic trucks/cars
+let traffic=[];for(let i=0;i<28;i++){let g=new THREE.Group();let lane=i%2?3.2:-3.2;box(2.4,2.4,5,[0x1565c0,0x2e7d32,0xef6c00,0x6a1b9a][i%4],0,1.6,0,g);g.position.set(lane,0,-120-i*95);scene.add(g);traffic.push(g)}
+let keys={},speed=0,angle=0,fuel=100,money=5000,dist=0,target='Lusaka',jobKm=0;
 addEventListener('keydown',e=>keys[e.key.toLowerCase()]=1);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
-const x=document.getElementById('c').getContext('2d');
-function loop(){if(keys.arrowup||keys.w)truck.s=Math.min(4,truck.s+.07);else truck.s*=.96;if(keys[' '])truck.s*=.8;
-if(keys.arrowleft||keys.a)truck.a-=.045;if(keys.arrowright||keys.d)truck.a+=.045;
-truck.x+=Math.cos(truck.a)*truck.s;truck.y+=Math.sin(truck.a)*truck.s;
-x.clearRect(0,0,900,560);x.fillStyle='#c97b3f';x.beginPath();x.moveTo(340,40);x.lineTo(610,30);x.lineTo(660,180);x.lineTo(620,330);x.lineTo(590,520);x.lineTo(450,540);x.lineTo(420,360);x.lineTo(300,260);x.lineTo(240,150);x.closePath();x.fill();
-x.strokeStyle='#333';x.lineWidth=5;roads.forEach(r=>{x.beginPath();x.moveTo(cities[r[0]][1],cities[r[0]][2]);x.lineTo(cities[r[1]][1],cities[r[1]][2]);x.stroke()});
-x.lineWidth=1;x.strokeStyle='#fff';x.setLineDash([8,8]);roads.forEach(r=>{x.beginPath();x.moveTo(cities[r[0]][1],cities[r[0]][2]);x.lineTo(cities[r[1]][1],cities[r[1]][2]);x.stroke()});x.setLineDash([]);
-cities.forEach(c=>{x.fillStyle=c===target?'#00e676':'#fff';x.beginPath();x.arc(c[1],c[2],c===target?9:5,0,7);x.fill();x.fillStyle='#111';x.font='11px system-ui';x.fillText(c[0],c[1]+7,c[2]+3)});
-x.save();x.translate(truck.x,truck.y);x.rotate(truck.a);x.fillStyle=companies[+csel.value][1];x.fillRect(-26,-11,38,22);x.fillStyle='#fff';x.fillRect(12,-10,16,20);x.restore();
-if(Math.hypot(truck.x-target[1],truck.y-target[2])<16&&target[0]!=='Harare'){money+=1500;document.getElementById('hud').textContent=' Delivered to '+target[0]+'! +$1,500 Total $'+money;target=cities[0]}
-requestAnimationFrame(loop)}start();loop();
+for(let [id,k] of [['left','arrowleft'],['right','arrowright'],['gas','arrowup'],['brake',' ']]){let b=document.getElementById(id);b.onpointerdown=()=>keys[k]=1;b.onpointerup=b.onpointerleave=()=>keys[k]=0}
+function startJob(){target=document.getElementById('dest').value;jobKm=300+Math.random()*900;dist=0;cab.material.color.set([0x1565c0,0xd32f2f,0x2e7d32,0x6a1b9a,0xef6c00,0x00838f][document.getElementById('company').selectedIndex])}
+startJob();
+function animate(){requestAnimationFrame(animate);
+ if((keys.arrowup||keys.w)&&fuel>0)speed=Math.min(38,speed+.18);else speed*=.985;
+ if(keys[' ']||keys.arrowdown)speed*=.92;
+ if(keys.arrowleft||keys.a)angle+=.018*Math.min(1,speed/10);
+ if(keys.arrowright||keys.d)angle-=.018*Math.min(1,speed/10);
+ player.rotation.y=angle;player.position.x-=Math.sin(angle)*speed*.06;player.position.z-=Math.cos(angle)*speed*.06;
+ player.position.x=Math.max(-45,Math.min(45,player.position.x));
+ fuel=Math.max(0,fuel-speed*.0009);dist+=speed*.00025;
+ wheels.forEach(w=>w.rotation.x+=speed*.02);
+ traffic.forEach((t,i)=>{t.position.z+= (i%2? .35:-.2);if(t.position.z>player.position.z+40)t.position.z=player.position.z-2600;if(Math.abs(t.position.z-player.position.z)<7&&Math.abs(t.position.x-player.position.x)<3)speed*=.6});
+ people.forEach((p,i)=>{p.position.x+=Math.sin(Date.now()/700+i)*.01;p.rotation.y=Math.sin(Date.now()/900+i)});
+ let nearFuel=stations.some(s=>Math.hypot(player.position.x-s[0],player.position.z-s[1])<14);
+ if(nearFuel&&speed<2&&fuel<99){fuel=Math.min(100,fuel+1.2);money=Math.max(0,money-2)}
+ if(dist>=jobKm&&jobKm>0){money+=2500;jobKm=0;alert('Delivered to '+target+'! Earned $2,500')}
+ cam.position.set(player.position.x-Math.sin(angle)*-16,8,player.position.z-Math.cos(angle)*-16);cam.lookAt(player.position.x,2,player.position.z-20);
+ document.getElementById('info').innerHTML=`${document.getElementById('company').value} • ${document.getElementById('truck').value}<br>Harare → ${target}: ${dist.toFixed(1)} / ${jobKm.toFixed(0)} km<br>Speed ${Math.round(speed*3)} km/h • Fuel ${fuel.toFixed(0)}% ${nearFuel?'⛽ stop to refuel':''} • Money $${Math.round(money)}<br>Drive: WASD/arrows or touch buttons`;
+ ren.render(scene,cam)}animate();
 </script>
-<div id="touch" style="display:flex;gap:10px;justify-content:center;padding:12px">
-<button ontouchstart="keys.arrowleft=1" ontouchend="keys.arrowleft=0" onmousedown="keys.arrowleft=1" onmouseup="keys.arrowleft=0">◀</button>
-<button ontouchstart="keys.arrowup=1" ontouchend="keys.arrowup=0" onmousedown="keys.arrowup=1" onmouseup="keys.arrowup=0">▲ DRIVE</button>
-<button ontouchstart="keys[' ']=1" ontouchend="keys[' ']=0" onmousedown="keys[' ']=1" onmouseup="keys[' ']=0">BRAKE</button>
-<button ontouchstart="keys.arrowright=1" ontouchend="keys.arrowright=0" onmousedown="keys.arrowright=1" onmouseup="keys.arrowright=0">▶</button></div>
-<p>Share this game with friends to test. African Truck Simulator by Kynnie.</p>
