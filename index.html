@@ -144,3 +144,15 @@ setInterval(()=>{
  document.getElementById('africaInfo').innerHTML+=`<br>Surface ${surf} • Grip ${(grip*100).toFixed(0)}% • Gearbox ${document.getElementById('gearbox').value}<br>Baobabs • kopjes • villages • weighbridge • tollgate • Christmas Pass • Beitbridge/Chirundu/Forbes borders`;
 },700);
 </script>
+
+<style>
+#panel,#phys,#africa{display:none;max-height:62vh;overflow:auto;font-size:13px}
+#panel button,#phys button,#africa button,#panel select,#phys select,#africa select{font-size:13px;padding:5px;margin:2px}
+#hud{max-width:62vw;font-size:13px}
+#menuBar{position:fixed;top:8px;right:8px;z-index:10;display:flex;gap:6px}
+#menuBar button{padding:10px;border-radius:10px;font-weight:bold}
+</style>
+<div id="menuBar"><button onclick="showPanel('panel')">Company</button><button onclick="showPanel('phys')">Truck</button><button onclick="showPanel('africa')">Africa</button></div>
+<script>
+function showPanel(id){['panel','phys','africa'].forEach(x=>{let e=document.getElementById(x);e.style.display=(x==id&&e.style.display!='block')?'block':'none'})}
+</script>
