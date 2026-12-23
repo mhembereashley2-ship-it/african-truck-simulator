@@ -87,3 +87,35 @@ setInterval(()=>{clock=(clock+.05)%24;fatigue=Math.min(100,fatigue+ (speed>1?.25
  sys(`Time ${String(Math.floor(clock)).padStart(2,'0')}:${String(Math.floor(clock%1*60)).padStart(2,'0')} ${night?'🌙 lights on':''}<br>Fatigue ${fatigue.toFixed(0)}% ${fatigue>80?'⚠ REST NOW':''} • XP ${xp} Level ${level}<br>Garages ${garages} • AI drivers ${drivers} • Loans ${loans}<br>Cargo: ${document.getElementById('cargo').value} • Chassis ${document.getElementById('chassis').value}<br>Roads: motorways, tolls, border customs, ferry terminals, roundabouts, speed cameras, weigh stations`);
 },1000);
 </script>
+
+<div id="phys" style="position:fixed;left:8px;bottom:78px;background:rgba(0,0,0,.7);padding:10px;border-radius:12px;z-index:3;max-width:52vw">
+<b>Truck Systems</b> <span id="physInfo"></span><br>
+<button onclick="toggleSys('retarder')">Retarder (B)</button><button onclick="toggleSys('engineBrake')">Engine brake</button>
+<button onclick="toggleSys('diffLock')">Diff lock</button><button onclick="toggleSys('liftAxle')">Lift axle</button>
+<button onclick="toggleSys('cruise')">Cruise (C)</button><button onclick="toggleSys('parking')">Parking brake (P)</button><br>
+<button onclick="toggleSys('signalL')">◀ Signal (Q)</button><button onclick="toggleSys('hazard')">Hazards (H)</button><button onclick="toggleSys('signalR')">Signal ▶ (E)</button>
+<button onclick="toggleSys('highBeam')">High beam (L)</button><button onclick="toggleSys('wipers')">Wipers</button><br>
+<select id="jobType"><option>Quick Job - company truck</option><option>Freight Market - own truck</option><option>Cargo Market - own trailer</option><option>External Contract</option><option>Special Transport + escort</option></select>
+<select id="parkDiff"><option>Skip parking</option><option>Easy parking +XP</option><option>Tight reverse parking +bonus XP</option></select><br>
+<button onclick="couple()">Couple / uncouple trailer (T)</button><button onclick="dealer()">Truck dealer / service</button>
+<button onclick="skills()">Driver skills</button><button onclick="photo()">Photo mode</button>
+<div id="physMsg"></div></div>
+<script>
+let sysState={retarder:0,engineBrake:0,diffLock:0,liftAxle:0,cruise:0,parking:0,signalL:0,signalR:0,hazard:0,highBeam:0,wipers:0};
+let air=120,weight=25,coupled=1,discovered=1;
+function toggleSys(k){sysState[k]=1-sysState[k];document.getElementById('physMsg').textContent=k+': '+(sysState[k]?'ON':'OFF')}
+function couple(){coupled=1-coupled;trailer.visible=!!coupled;document.getElementById('physMsg').textContent=coupled?'Trailer coupled on kingpin. Take wide turns - trailer cuts inside.':'Trailer uncoupled'}
+function dealer(){if(money>=3000){money-=3000;fuel=100;document.getElementById('physMsg').textContent='Serviced: engine, transmission, chassis, cabin, tires repaired.'}else document.getElementById('physMsg').textContent='Service costs $3,000'}
+function skills(){document.getElementById('physMsg').innerHTML='Skills unlock with XP: ADR hazardous • Fragile/high-value • Long distance • Eco-driving • Just-in-time'}
+function photo(){document.getElementById('physMsg').textContent='Photo mode: screenshot now 📸 Map discovered '+discovered.toFixed(1)+'%'}
+addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k=='b')toggleSys('retarder');if(k=='c')toggleSys('cruise');if(k=='p')toggleSys('parking');if(k=='q')toggleSys('signalL');if(k=='e')toggleSys('signalR');if(k=='h')toggleSys('hazard');if(k=='l')toggleSys('highBeam');if(k=='t')couple()});
+setInterval(()=>{
+ if(sysState.retarder||sysState.engineBrake)speed=Math.max(0,speed-1.2);
+ if(sysState.parking)speed=0;
+ if(sysState.cruise&&fuel>0)speed+=(24-speed)*.05;
+ if(keys[' '])air=Math.max(0,air-4);else air=Math.min(120,air+2);
+ if(air<35){speed=0;document.getElementById('physMsg').textContent='⚠ AIR PRESSURE LOW - emergency brakes locked! Stop, neutral, rev to rebuild air.'}
+ discovered=Math.min(100,discovered+speed*.001);
+ document.getElementById('physInfo').innerHTML=`Load ${weight}t • Air ${air.toFixed(0)} psi • ${coupled?'Trailer coupled':'No trailer'}<br>${Object.entries(sysState).filter(x=>x[1]).map(x=>x[0]).join(', ')||'all assists off'}<br>Job: ${document.getElementById('jobType').value} • Parking: ${document.getElementById('parkDiff').value}`;
+},500);
+</script>
