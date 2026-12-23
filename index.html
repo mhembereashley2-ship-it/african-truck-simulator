@@ -24,3 +24,9 @@ x.save();x.translate(truck.x,truck.y);x.rotate(truck.a);x.fillStyle=companies[+c
 if(Math.hypot(truck.x-target[1],truck.y-target[2])<16&&target[0]!=='Harare'){money+=1500;document.getElementById('hud').textContent=' Delivered to '+target[0]+'! +$1,500 Total $'+money;target=cities[0]}
 requestAnimationFrame(loop)}start();loop();
 </script>
+<div id="touch" style="display:flex;gap:10px;justify-content:center;padding:12px">
+<button ontouchstart="keys.arrowleft=1" ontouchend="keys.arrowleft=0" onmousedown="keys.arrowleft=1" onmouseup="keys.arrowleft=0">◀</button>
+<button ontouchstart="keys.arrowup=1" ontouchend="keys.arrowup=0" onmousedown="keys.arrowup=1" onmouseup="keys.arrowup=0">▲ DRIVE</button>
+<button ontouchstart="keys[' ']=1" ontouchend="keys[' ']=0" onmousedown="keys[' ']=1" onmouseup="keys[' ']=0">BRAKE</button>
+<button ontouchstart="keys.arrowright=1" ontouchend="keys.arrowright=0" onmousedown="keys.arrowright=1" onmouseup="keys.arrowright=0">▶</button></div>
+<p>Share this game with friends to test. African Truck Simulator by Kynnie.</p>
