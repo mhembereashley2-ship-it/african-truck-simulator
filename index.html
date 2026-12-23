@@ -119,3 +119,28 @@ setInterval(()=>{
  document.getElementById('physInfo').innerHTML=`Load ${weight}t • Air ${air.toFixed(0)} psi • ${coupled?'Trailer coupled':'No trailer'}<br>${Object.entries(sysState).filter(x=>x[1]).map(x=>x[0]).join(', ')||'all assists off'}<br>Job: ${document.getElementById('jobType').value} • Parking: ${document.getElementById('parkDiff').value}`;
 },500);
 </script>
+
+<div id="africa" style="position:fixed;right:8px;bottom:78px;background:rgba(0,0,0,.72);padding:10px;border-radius:12px;z-index:3;max-width:48vw">
+<b>Southern Africa</b> <span id="gps"></span><br>
+<select id="route"><option>Harare → Chirundu → Lusaka (Zambia)</option><option>Harare → Beitbridge → Johannesburg</option><option>Harare → Mutare → Forbes → Beira (Mozambique)</option><option>Harare → Bulawayo → Victoria Falls</option><option>Harare → Masvingo → Beitbridge</option><option>Harare → Kariba</option><option>Blantyre → Lilongwe (Malawi)</option></select>
+<select id="surface"><option>Tarmac highway</option><option>Corrugated gravel</option><option>Red-earth dirt</option><option>Mud / flooded drift</option></select>
+<select id="gearbox"><option>Simple Automatic</option><option>Real Automatic D/N/R</option><option>Sequential</option><option>Manual H-shifter 12/16/18-speed</option></select><br>
+<button onclick="askDirections()">Ask directions (roadblock / shop / trucker)</button>
+<button onclick="toggleSys('diffLock')">Diff lock for mud</button>
+<div id="africaInfo"></div></div>
+<script>
+// WGS84 anchors: Harare -17.8252,31.0335 Bulawayo -20.1325,28.6265 Mutare -18.9756,32.6699 Masvingo -20.0637,30.8277 Beitbridge -22.2167,30.0 Victoria Falls -17.9243,25.8560 Chirundu -16.0333,28.85 Kariba -16.5167,28.8 Lusaka -15.3875,28.3228 Beira -19.8436,34.8389 Lilongwe -13.9626,33.7741
+let mouseSteer=0;addEventListener('mousemove',e=>{mouseSteer=(e.clientX/innerWidth-.5)*.04});
+function askDirections(){let r=document.getElementById('route').value;document.getElementById('africaInfo').innerHTML='🧑🏾 “Mhoroi! Follow the signs for '+r.split('→')[1].trim()+', watch potholes and speed humps. Tollgate ahead, border papers ready.”'}
+setInterval(()=>{
+ let surf=document.getElementById('surface').value;
+ let grip=surf.includes('Tarmac')?1:surf.includes('gravel')?.72:surf.includes('dirt')?.62:.42;
+ if(sysState.diffLock)grip=Math.min(1,grip+.3);
+ if(speed>5&&grip<.7){speed*= .995; if(Math.random()<.3)document.getElementById('africaInfo').textContent='💨 Dust plume • suspension rattle • tire slip on '+surf}
+ if(surf.includes('Mud')&&!sysState.diffLock&&speed>3){speed*=.97;document.getElementById('africaInfo').textContent='⚠ Bogging in mud! Engage diff lock, low gear, steady throttle.'}
+ angle+=mouseSteer*Math.min(1,speed/12);
+ let remote=Math.abs(player.position.z%900)>620;
+ document.getElementById('gps').innerHTML=remote?'📵 GPS BLACKOUT - read road signs / km markers':'📍 GPS Route Advisor: '+document.getElementById('route').value;
+ document.getElementById('africaInfo').innerHTML+=`<br>Surface ${surf} • Grip ${(grip*100).toFixed(0)}% • Gearbox ${document.getElementById('gearbox').value}<br>Baobabs • kopjes • villages • weighbridge • tollgate • Christmas Pass • Beitbridge/Chirundu/Forbes borders`;
+},700);
+</script>
