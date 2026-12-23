@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>African Truck Simulator</title>
+<style>body{margin:0;background:#140e08;color:#fff;font-family:system-ui;text-align:center}canvas{background:linear-gradient(#f7b267,#e76f51);max-width:100vw;display:block;margin:auto}select,button{font-size:16px;padding:8px}</style>
+<h2>🚚 African Truck Simulator — All Africa Roads</h2>
+<p>Choose your company and delivery city, then drive with Arrow keys / WASD. Zimbabwe cities included: Harare, Bulawayo, Victoria Falls, Mutare, Beitbridge, Chirundu, Plumtree.</p>
+<select id="company"></select> <select id="dest"></select> <button onclick="start()">Start delivery</button> <span id="hud"></span>
+<canvas id="c" width="900" height="560"></canvas>
+<script>
+const cities=[('Harare', 560, 390), ('Bulawayo', 535, 415), ('Victoria Falls', 505, 395), ('Mutare', 585, 395), ('Beitbridge', 555, 440), ('Chirundu', 545, 365), ('Plumtree', 515, 420), ('Lusaka', 545, 340), ('Livingstone', 510, 370), ('Ndola', 550, 315), ('Kitwe', 545, 305), ('Windhoek', 470, 430), ('Walvis Bay', 435, 425), ('Gaborone', 525, 460), ('Johannesburg', 540, 480), ('Durban', 575, 500), ('Cape Town', 465, 515), ('Maputo', 590, 465), ('Beira', 600, 405), ('Dar es Salaam', 590, 300), ('Nairobi', 595, 245), ('Mombasa', 615, 260), ('Kampala', 570, 225), ('Kigali', 555, 240), ('Addis Ababa', 625, 175), ('Khartoum', 575, 110), ('Cairo', 560, 45), ('Tripoli', 445, 45), ('Tunis', 450, 25), ('Algiers', 410, 35), ('Rabat', 355, 55), ('Dakar', 255, 150), ('Abidjan', 320, 205), ('Accra', 350, 215), ('Lagos', 375, 220), ('Abuja', 390, 205), ('Kinshasa', 460, 270), ('Luanda', 445, 330), ('Lubumbashi', 515, 325), ('Antananarivo', 650, 430)];const roads=[(0, 1), (0, 3), (0, 4), (0, 5), (1, 2), (1, 6), (1, 4), (5, 7), (2, 8), (8, 7), (7, 9), (9, 10), (7, 36), (36, 2), (36, 29), (2, 11), (11, 12), (11, 13), (6, 13), (13, 14), (4, 14), (14, 15), (14, 16), (0, 18), (18, 17), (3, 18), (17, 14), (18, 19), (19, 20), (20, 21), (20, 22), (22, 23), (20, 24), (24, 25), (25, 26), (26, 27), (27, 28), (28, 29), (29, 30), (30, 31), (31, 32), (32, 33), (33, 34), (34, 35), (35, 36), (35, 29), (29, 37), (37, 17)];
+const companies=[['Kazembe','#1565c0'],['Aliocy and Mhembere','#d32f2f'],['Magodhi','#2e7d32'],['Gunha','#6a1b9a'],['Mupfuuri','#ef6c00'],['Kynnie','#00838f']];
+const csel=document.getElementById('company');companies.forEach((c,i)=>csel.innerHTML+=`<option value="${i}">${c[0]}</option>`);
+const sel=document.getElementById('dest');cities.forEach((c,i)=>sel.innerHTML+=`<option value="${i}">${c[0]}</option>`);sel.value=7;
+let truck={x:560,y:390,a:-1.57,s:0},keys={},money=0,target=cities[7];
+function start(){target=cities[+sel.value];document.getElementById('hud').textContent=' Deliver to '+target[0]}
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=1);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+const x=document.getElementById('c').getContext('2d');
+function loop(){if(keys.arrowup||keys.w)truck.s=Math.min(4,truck.s+.07);else truck.s*=.96;if(keys[' '])truck.s*=.8;
+if(keys.arrowleft||keys.a)truck.a-=.045;if(keys.arrowright||keys.d)truck.a+=.045;
+truck.x+=Math.cos(truck.a)*truck.s;truck.y+=Math.sin(truck.a)*truck.s;
+x.clearRect(0,0,900,560);x.fillStyle='#c97b3f';x.beginPath();x.moveTo(340,40);x.lineTo(610,30);x.lineTo(660,180);x.lineTo(620,330);x.lineTo(590,520);x.lineTo(450,540);x.lineTo(420,360);x.lineTo(300,260);x.lineTo(240,150);x.closePath();x.fill();
+x.strokeStyle='#333';x.lineWidth=5;roads.forEach(r=>{x.beginPath();x.moveTo(cities[r[0]][1],cities[r[0]][2]);x.lineTo(cities[r[1]][1],cities[r[1]][2]);x.stroke()});
+x.lineWidth=1;x.strokeStyle='#fff';x.setLineDash([8,8]);roads.forEach(r=>{x.beginPath();x.moveTo(cities[r[0]][1],cities[r[0]][2]);x.lineTo(cities[r[1]][1],cities[r[1]][2]);x.stroke()});x.setLineDash([]);
+cities.forEach(c=>{x.fillStyle=c===target?'#00e676':'#fff';x.beginPath();x.arc(c[1],c[2],c===target?9:5,0,7);x.fill();x.fillStyle='#111';x.font='11px system-ui';x.fillText(c[0],c[1]+7,c[2]+3)});
+x.save();x.translate(truck.x,truck.y);x.rotate(truck.a);x.fillStyle=companies[+csel.value][1];x.fillRect(-26,-11,38,22);x.fillStyle='#fff';x.fillRect(12,-10,16,20);x.restore();
+if(Math.hypot(truck.x-target[1],truck.y-target[2])<16&&target[0]!=='Harare'){money+=1500;document.getElementById('hud').textContent=' Delivered to '+target[0]+'! +$1,500 Total $'+money;target=cities[0]}
+requestAnimationFrame(loop)}start();loop();
+</script>
